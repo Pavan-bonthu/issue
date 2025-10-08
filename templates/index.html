@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GHX Diwali Gift Hampers</title>
+  <link rel="stylesheet" href="{{url_for('static',filename ='style.css')}}"> <!-- ✅ CSS connected here -->
+</head>
+<body>
+   
+
+   
+  <div class="gift-issue-container">
+    <h2>GHX Diwali Gift Hampers</h2>
+
+    <div class="search-section">
+      <input type="text" id="searchInput" placeholder="Search by Name or Employee ID..." />
+      <button onclick="searchEmployee()">Search</button>
+    </div>
+
+    <div id="employeeDetails" class="employee-details ">
+      <div class="details-grid animated-fade-in">
+        <div class="left-column">
+          <p><strong>Name:</strong> <span id="empName">-</span></p>
+          <p><strong>Employee ID:</strong> <span id="empId">-</span></p>
+        </div>
+        <div class="right-column">
+          <p><strong>Department:</strong> <span id="empDept">-</span></p>
+          <p><strong>Email:</strong> <span id="empEmail">-</span></p>
+        </div>
+      </div>
+
+      <div class="status-center">
+        <div class="status-row">
+          <p><strong>Status:</strong> <span id="empStatus" class="status-tag not-issued">Not Issued</span></p>
+          <button id="issueButton" onclick="markAsIssued()">Mark as Issued</button>
+        </div>
+
+        <div class="remarks-row">
+          <p><strong>Remarks:</strong></p>
+          <textarea id="remarks" class="remarks" placeholder="Enter remarks..."></textarea>
+      </div>
+        
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
+
+
+
+<script>
+  let currentEmpId = '';
+
+  function searchEmployee() {
+    const query = document.getElementById('searchInput').value.trim();
+    if (!query) {
+      alert("Please enter a search term");
+      return;
+    }
+
+    fetch(`/search?query=${encodeURIComponent(query)}`)
+      .then(response => response.json())
+      .then(data => {
+        if (data.found) {
+          currentEmpId = data.EmployeeID;
+
+          document.getElementById('employeeDetails').style.display = 'block';
+          document.getElementById('empName').textContent = data.Name;
+          document.getElementById('empId').textContent = data.EmployeeID;
+          document.getElementById('empDept').textContent = data.Department;
+          document.getElementById('empEmail').textContent = data.Email;
+
+          // ✅ Use actual status from backend
+          document.getElementById('empStatus').textContent = data.Status;
+          document.getElementById('empStatus').className = data.Status === "Issued" ? "status-tag issued" : "status-tag not-issued";
+
+          // ✅ Disable the button if already issued
+          const issueBtn = document.getElementById('issueButton');
+          if (data.Status === "Issued") {
+            issueBtn.disabled = true;
+            issueBtn.style.background = "#28a745"; // green
+            issueBtn.textContent = "Already Issued ";
+            issueBtn.style.display = "inline-block";
+          } else {
+            issueBtn.disabled = false;
+            issueBtn.style.background = ""; // reset
+            issueBtn.textContent = "Mark as Issued";
+          }
+
+          // ✅ Fill remarks if any
+          document.getElementById('remarks').value = data.Remarks || "";
+        } else {
+          alert(data.message || "Employee not found");
+          document.getElementById('employeeDetails').style.display = 'none';
+        }
+      })
+      .catch(err => {
+        console.error("Error fetching data:", err);
+        alert("Error fetching employee data");
+        document.getElementById('employeeDetails').style.display = 'none';
+      });
+  }
+
+  function markAsIssued() {
+    const empId = document.getElementById("empId").textContent;
+    const remarks = document.getElementById("remarks").value;
+
+    if (!empId) {
+      alert("No employee selected.");
+      return;
+    }
+
+    fetch('/mark_issued', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ EmployeeID: empId, Remarks: remarks })
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        // ✅ Re-fetch employee to get updated status from Excel
+        fetch(`/search?query=${encodeURIComponent(empId)}`)
+          .then(res => res.json())
+          .then(updated => {
+            document.getElementById('empStatus').textContent = updated.Status;
+            document.getElementById('empStatus').className = updated.Status === "Issued" ? "status-tag issued" : "status-tag not-issued";
+            document.getElementById('remarks').value = updated.Remarks || "";
+
+            const issueBtn = document.getElementById('issueButton').style.display = 'inline-block';
+            if (updated.Status === "Issued") {
+              issueBtn.disabled = true;
+              issueBtn.style.background = "#28a745";
+              issueBtn.textContent = "Already Issued ✅";
+              issueBtn,style.display = "inline-block";
+            }
+            alert("Status updated successfully!");
+          });
+      } else {
+        alert(data.message || "Failed to update status.");
+      }
+    })
+    .catch(err => {
+      console.error("Error updating status:", err);
+      alert("Error updating status.");
+    });
+  }  
+</script>
